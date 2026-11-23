@@ -374,14 +374,9 @@ export function CatalogPage({ navigate }: { navigate: (r: Route) => void }) {
         }
         actions={
           canSync && (
-            <>
-              <Button variant="ghost" icon={<RefreshCw className="size-4" />} onClick={() => setSyncSource('agusta')}>
-                Dari agusta.co.id
-              </Button>
-              <Button icon={<RefreshCw className="size-4" />} onClick={() => setSyncSource('airtable')}>
-                Sinkronkan dari Airtable
-              </Button>
-            </>
+            <Button icon={<RefreshCw className="size-4" />} onClick={() => setSyncSource('airtable')}>
+              Sinkronkan dari Airtable
+            </Button>
           )
         }
       />

@@ -7,9 +7,7 @@ import { ChargesEditor, chargeRows, chargesTotal, cleanCharges } from '../compon
 import { defaultLetter, letterSettingsOf } from '../utils/letter';
 import type { ChargeInput } from '../backend';
 import { CATEGORIES, NewRequestDrawer, type CustomRequestDraft } from './CustomRequestsPage';
-import { AgustaWebResults } from '../components/AgustaWebResults';
 import { ProductBrowser } from '../components/ProductBrowser';
-import { agustaImageUrl } from '../utils/agustaCatalog';
 import { parseSalesRequest } from '../utils/smartSearch';
 import type { CustomerCategory, CustomerInfo, Quotation } from '../types';
 import { Button, EmptyState, Field, Input, PageHeader, Panel, ProductImage, Textarea, cx } from '../components/ui';
@@ -373,14 +371,6 @@ export function QuotationWizard({
               }}
               onCustomRequest={openCustomRequest}
               onRequestPrice={(p, qty) => requestPrice(p, qty)}
-            />
-
-            <AgustaWebResults
-              query={query}
-              catalog={products}
-              onRequestPrice={a =>
-                requestPrice({ name: a.name, category: a.category, specs: a.specs, image: agustaImageUrl(a.imagePath), sourceUrl: a.url })
-              }
             />
 
             <ProductBrowser
