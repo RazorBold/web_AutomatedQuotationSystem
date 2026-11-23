@@ -36,7 +36,7 @@ function validate(f: UserFields, creating: boolean) {
   if (f.role !== undefined && !ROLES.includes(f.role)) throw new HttpError(422, 'Role tidak valid.');
   if (f.status !== undefined && f.status !== 'ACTIVE' && f.status !== 'INACTIVE') throw new HttpError(422, 'Status tidak valid.');
   if (creating || f.password) if ((f.password ?? '').length < 8) throw new HttpError(422, 'Kata sandi minimal 8 karakter.');
-  if (creating && !/^[A-Z]{2,5}$/.test((f.quoteCode ?? '').trim().toUpperCase())) throw new HttpError(422, 'Isi kode user 2–5 huruf, mis. FHM.');
+  if (creating && !/^[A-Z][A-Z0-9]{1,5}$/.test((f.quoteCode ?? '').trim().toUpperCase())) throw new HttpError(422, 'Isi kode user 2–6 karakter (huruf di depan), mis. FHM atau ADM1.');
 }
 
 async function emailTaken(email: string, exceptId?: string) {

@@ -55,7 +55,7 @@ function UserDrawer({ user, open, onClose }: { user: UserProfile | null; open: b
     const codeValue = code.trim().toUpperCase();
     const codeChanged = !isNew && (codeValue !== (user?.quoteCode ?? '') || (form.role === 'SALES' && lastNo.trim() !== ''));
     if (isNew && !codeValue) e.code = 'Isi kode user. Kode ini dipakai untuk login.';
-    else if (codeValue && !/^[A-Z]{2,5}$/.test(codeValue)) e.code = 'Kode user 2–5 huruf, mis. FHM.';
+    else if (codeValue && !/^[A-Z][A-Z0-9]{1,5}$/.test(codeValue)) e.code = 'Kode user 2–6 karakter, huruf di depan, mis. FHM atau ADM1.';
     setErrors(e);
     if (Object.keys(e).length) return;
 
@@ -170,10 +170,10 @@ function UserDrawer({ user, open, onClose }: { user: UserProfile | null; open: b
                 <Input
                   {...p}
                   value={code}
-                  maxLength={5}
+                  maxLength={6}
                   autoCapitalize="characters"
                   onChange={e => {
-                    setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''));
+                    setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
                     setErrors(x => ({ ...x, code: undefined, form: undefined }));
                   }}
                   placeholder={user?.avatar || 'FHM'}

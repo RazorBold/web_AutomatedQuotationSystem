@@ -806,7 +806,7 @@ export function createLocalBackend(): Backend {
     async setQuoteCode(actor, userId, code, lastNo) {
       if (!can(actor, 'users:manage')) throw new Error('Hanya Management yang dapat mengatur kode surat.');
       const c = code.trim().toUpperCase();
-      if (c && !/^[A-Z]{2,5}$/.test(c)) throw new Error('Kode user 2–5 huruf, mis. FHM.');
+      if (c && !/^[A-Z][A-Z0-9]{1,5}$/.test(c)) throw new Error('Kode user 2–6 karakter, huruf di depan, mis. FHM atau ADM1.');
       const owner = c && state.users.find(u => u.quoteCode === c && u.id !== userId);
       if (owner) throw new Error(`Kode ${c} sudah dipakai ${owner.name}.`);
       state = { ...state, users: state.users.map(u => (u.id === userId ? { ...u, quoteCode: c || undefined } : u)) };
