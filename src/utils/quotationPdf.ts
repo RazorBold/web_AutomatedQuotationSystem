@@ -6,6 +6,7 @@
 import type { AppSettings, Quotation, UserProfile } from '../types';
 import { formatRupiah } from './quotationEngine';
 import { pdfSafeImageUrl } from './agustaCatalog';
+import { AGUSTA_LOGO_RATIO, AGUSTA_LOGO_SRC } from '../components/AgustaLogo';
 import { customerAddress, documentView, type DocumentRow } from './quotationView';
 import { DEFAULT_SETTINGS, letterDate, letterNumber, letterSubject, quotationFileName } from './letter';
 
@@ -27,7 +28,7 @@ interface PdfImage {
 }
 
 /** Loads a product photo and flattens it onto white as JPEG, so jsPDF can embed any source format. */
-function loadPdfImage(original: string | undefined): Promise<PdfImage | null> {
+function loadPdfImage(original: string | undefined, maxPx = 400): Promise<PdfImage | null> {
   const src = original ? pdfSafeImageUrl(original) : '';
   if (!src) return Promise.resolve(null);
   return new Promise(resolve => {
@@ -35,7 +36,7 @@ function loadPdfImage(original: string | undefined): Promise<PdfImage | null> {
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       try {
-        const scale = Math.min(1, 400 / Math.max(img.naturalWidth, img.naturalHeight));
+        const scale = Math.min(1, maxPx / Math.max(img.naturalWidth, img.naturalHeight));
         const w = Math.max(1, Math.round(img.naturalWidth * scale));
         const h = Math.max(1, Math.round(img.naturalHeight * scale));
         const canvas = document.createElement('canvas');
@@ -65,7 +66,11 @@ const money = (v: number | null) => (v === null ? 'Termasuk' : t(formatRupiah(v)
 export async function buildQuotationPdf(q: Quotation, signer: Signer, settings: AppSettings = DEFAULT_SETTINGS): Promise<Blob> {
   const view = documentView(q, settings);
   const COMPANY = view.company;
-  const [{ jsPDF }, images] = await Promise.all([import('jspdf'), Promise.all(view.rows.map(r => (r.kind === 'item' ? loadPdfImage(r.image) : Promise.resolve(null))))]);
+  const [{ jsPDF }, images, logo] = await Promise.all([
+    import('jspdf'),
+    Promise.all(view.rows.map(r => (r.kind === 'item' ? loadPdfImage(r.image) : Promise.resolve(null)))),
+    loadPdfImage(AGUSTA_LOGO_SRC, 1200),
+  ]);
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const red: [number, number, number] = [214, 32, 42];
   const navy: [number, number, number] = [29, 42, 110];
@@ -79,20 +84,18 @@ export async function buildQuotationPdf(q: Quotation, signer: Signer, settings: 
   };
 
   // ── Letterhead ──
-  // Mark: red ball with white swooshes, as on Agusta's letterhead.
-  doc.setFillColor(...red);
-  doc.circle(L + 6, 19.5, 6, 'F');
-  doc.setDrawColor(255, 255, 255);
-  doc.setLineWidth(0.7);
-  doc.lines([[3, 0.4, 7, -0.6, 10.5, -3.2]], L + 0.8, 18.2);
-  doc.lines([[3.6, 0.5, 8, -0.8, 11.6, -4]], L + 0.2, 21.4);
-  doc.lines([[3.2, 0.1, 6.6, -1.4, 9.4, -4.4]], L + 1.6, 24.4);
-  font('bolditalic', 24);
-  doc.setTextColor(...red);
-  doc.text('AGUSTA', L + 14, 22);
-  font('bolditalic', 8);
-  doc.setTextColor(...navy);
-  doc.text('Business & Office Equipment', L + 14.5, 27);
+  // The official logo; text fallback only if the file cannot be loaded.
+  if (logo) {
+    const lw = 66;
+    doc.addImage(logo.data, 'JPEG', L, 13, lw, lw / AGUSTA_LOGO_RATIO);
+  } else {
+    font('bolditalic', 24);
+    doc.setTextColor(...red);
+    doc.text('AGUSTA', L, 22);
+    font('bolditalic', 8);
+    doc.setTextColor(...navy);
+    doc.text('Business & Office Equipment', L + 0.5, 27);
+  }
   doc.setTextColor(...ink);
   const HX = 140;
   font('bold', 7);
