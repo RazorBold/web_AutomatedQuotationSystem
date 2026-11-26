@@ -6,7 +6,8 @@ import { can } from '../auth/permissions';
 import { FOLLOWUP_INTERVAL_DAYS, FOLLOWUP_LABEL, LOST_REASON_LABEL, lastFollowUpAt, needsFollowUp } from '../utils/analytics';
 import { formatRupiah } from '../utils/quotationEngine';
 import { RupiahInput } from './DiscountInput';
-import { Badge, Button, Field, Panel, Select, Textarea } from './ui';
+import { Badge, Button, Field, Input, Panel, Select, Textarea } from './ui';
+import { accurateToast } from './AccuratePanel';
 
 const TONE: Record<FollowUpStatus, 'gray' | 'amber' | 'green' | 'red' | 'blue'> = {
   WAITING: 'gray',
@@ -26,29 +27,51 @@ export function OutcomeBadge({ q }: { q: Quotation }) {
  * weekly until the quotation is won, lost or cancelled; the history feeds the success-rate report.
  */
 export function FollowUpPanel({ q }: { q: Quotation }) {
-  const { currentUser, addQuotationFollowUp, notify } = useStore();
+  const { currentUser, addQuotationFollowUp, sendToAccurate, notify } = useStore();
   const canUpdate = can(currentUser, 'quotation:review') || (currentUser?.role === 'SALES' && q.salesId === currentUser.id);
   const [status, setStatus] = useState<FollowUpStatus>(q.outcome && q.outcome !== 'WAITING' ? q.outcome : 'NEGOTIATION');
   const [note, setNote] = useState('');
   const [poValue, setPoValue] = useState(0);
   const [lostReason, setLostReason] = useState<LostReason>('PRICE');
+  const [poNumber, setPoNumber] = useState(q.po?.number ?? '');
+  const [poDate, setPoDate] = useState(q.po?.date ?? new Date().toISOString().slice(0, 10));
+  const [poError, setPoError] = useState('');
+  /** Once in Accurate the PO is fixed; changing it is done in Accurate. */
+  const poLocked = q.accurate?.status === 'SENT';
   const [saving, setSaving] = useState(false);
   const due = needsFollowUp(q);
   const last = lastFollowUpAt(q);
   const updates = [...(q.followUps ?? [])].reverse();
 
   const save = async () => {
+    const won = status === 'WON';
+    if (won && !poNumber.trim()) {
+      setPoError('Isi nomor PO dari customer, contoh 123/PO/XI/2026.');
+      return;
+    }
+    setPoError('');
     setSaving(true);
     try {
       await addQuotationFollowUp(q.id, {
         status,
         note,
-        poValue: status === 'WON' ? poValue || undefined : undefined,
+        poValue: won ? poValue || undefined : undefined,
         lostReason: status === 'LOST' ? lostReason : undefined,
+        poNumber: won ? poNumber.trim() : undefined,
+        poDate: won ? poDate : undefined,
       });
-      notify('Update penawaran disimpan.');
       setNote('');
       setPoValue(0);
+      if (!won || poLocked) {
+        notify('Update penawaran disimpan.');
+        return;
+      }
+      // Won with a PO: forward it to Accurate right away. A failure is kept on the quotation with a retry button.
+      try {
+        notify(`PO disimpan. ${accurateToast(await sendToAccurate(q.id))}`);
+      } catch (e) {
+        notify(`PO disimpan, tapi belum masuk Accurate: ${errorMessage(e)} Coba lagi dari panel Accurate Online.`, 'error');
+      }
     } catch (e) {
       notify(errorMessage(e), 'error');
     } finally {
@@ -75,7 +98,13 @@ export function FollowUpPanel({ q }: { q: Quotation }) {
                   {f.by} · {f.at}
                 </span>
               </div>
-              {f.status === 'WON' && f.poValue ? <p className="mt-0.5 tabular-nums text-emerald-800">Nilai PO {formatRupiah(f.poValue)}</p> : null}
+              {f.status === 'WON' && (f.poNumber || f.poValue) ? (
+                <p className="mt-0.5 text-emerald-800">
+                  {f.poNumber && <>No. PO {f.poNumber}</>}
+                  {f.poNumber && f.poValue ? ' · ' : ''}
+                  {f.poValue ? <span className="tabular-nums">Nilai PO {formatRupiah(f.poValue)}</span> : null}
+                </p>
+              ) : null}
               {f.status === 'LOST' && f.lostReason && <p className="mt-0.5 text-red-800">Alasan: {LOST_REASON_LABEL[f.lostReason]}</p>}
               {f.note && <p className="mt-0.5 leading-relaxed text-ink-2">{f.note}</p>}
             </li>
@@ -98,6 +127,27 @@ export function FollowUpPanel({ q }: { q: Quotation }) {
               </Select>
             )}
           </Field>
+          {status === 'WON' && (
+            <div className="flex flex-col gap-3">
+              <Field label="Nomor PO customer" error={poError} hint={poLocked ? 'Sudah masuk Accurate. Ubah langsung di Accurate.' : undefined}>
+                {p => (
+                  <Input
+                    {...p}
+                    value={poNumber}
+                    disabled={poLocked}
+                    onChange={e => {
+                      setPoNumber(e.target.value);
+                      if (poError) setPoError('');
+                    }}
+                    placeholder="123/PO/XI/2026"
+                  />
+                )}
+              </Field>
+              <Field label="Tanggal PO">
+                {p => <Input {...p} type="date" value={poDate} disabled={poLocked} onChange={e => setPoDate(e.target.value)} />}
+              </Field>
+            </div>
+          )}
           {status === 'WON' && (
             <Field label="Nilai PO" optional hint="Kosongkan bila sama dengan nilai penawaran.">
               {() => <RupiahInput label="Nilai PO" value={poValue} onChange={setPoValue} className="h-10 w-full text-[14px]" />}
@@ -134,7 +184,7 @@ export function FollowUpPanel({ q }: { q: Quotation }) {
             )}
           </Field>
           <Button onClick={save} loading={saving} className="self-end">
-            Simpan update
+            {status === 'WON' && !poLocked ? 'Simpan & kirim ke Accurate' : 'Simpan update'}
           </Button>
         </div>
       )}

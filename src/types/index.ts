@@ -235,6 +235,10 @@ export interface Quotation {
   outcome?: FollowUpStatus;
   /** Weekly updates by Sales, oldest first (R13). */
   followUps?: FollowUp[];
+  /** The customer's purchase order, recorded when the quotation is won. */
+  po?: { number: string; date?: string };
+  /** Pesanan Penjualan in Accurate Online for that PO. */
+  accurate?: AccurateSync;
   /** ISO instants for analytics (R8/R13/R14). */
   createdAtIso?: string;
   reviewedAtIso?: string;
@@ -324,10 +328,21 @@ export interface CustomProductRequest {
 export type FollowUpStatus = 'WAITING' | 'NEGOTIATION' | 'WON' | 'LOST' | 'CANCELLED';
 export type LostReason = 'PRICE' | 'COMPETITOR' | 'BUDGET' | 'SPEC' | 'OTHER';
 
+export interface AccurateSync {
+  status: 'PENDING' | 'SENT' | 'FAILED';
+  customerNo?: string;
+  soNumber?: string;
+  error?: string;
+  warnings?: string[];
+  sentAt?: string;
+}
+
 export interface FollowUp {
   id: string;
   status: FollowUpStatus;
   note: string;
+  /** Customer PO number, when won. */
+  poNumber?: string;
   /** Value of the purchase order, when won. */
   poValue?: number;
   lostReason?: LostReason;

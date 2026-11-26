@@ -2,6 +2,7 @@ import type { AppNotification, AppSettings, CustomProductRequest, CustomerInfo, 
 import type { SupplierSearchResult, SupplierSite } from '../utils/supplierSearch';
 import type { DiscountRule } from '../utils/quotationEngine';
 import type { WhatsAppSendResult } from '../utils/whatsapp';
+import type { AccurateOrderResult } from '../utils/accurate';
 import type { AgustaProduct } from '../utils/agustaCatalog';
 import type { AirtablePage, AirtableProduct } from '../utils/airtableCatalog';
 import type { MarketSearchResult, SupplierRef } from '../utils/marketResearch';
@@ -61,6 +62,9 @@ export interface FollowUpInput {
   note: string;
   poValue?: number;
   lostReason?: LostReason;
+  /** Required when won: the customer's PO number, and its date (yyyy-mm-dd, default today). */
+  poNumber?: string;
+  poDate?: string;
 }
 
 export type NewCustomRequestInput = Pick<
@@ -113,6 +117,8 @@ export interface Backend {
   createQuotationRevision(actor: UserProfile, id: string): Promise<string>;
   /** R13: record what happened with the customer. */
   addQuotationFollowUp(actor: UserProfile, id: string, input: FollowUpInput): Promise<void>;
+  /** Creates the Pesanan Penjualan in Accurate Online for a won quotation with a PO. */
+  sendToAccurate(actor: UserProfile, id: string): Promise<AccurateOrderResult>;
 
   addUser(actor: UserProfile, input: NewUserInput): Promise<Result>;
   /** Management: a Sales person's letter code and, optionally, the last number already used this year. */

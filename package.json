@@ -9,8 +9,10 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/quotationEngine.test.ts src/utils/smartSearch.test.ts src/utils/marketResearch.test.ts src/utils/quotationView.test.ts src/utils/analytics.test.ts src/utils/priceList.test.ts src/utils/airtableCatalog.test.ts",
-    "db:seed": "tsx scripts/seed-supabase.ts"
+    "test": "tsx --test src/utils/quotationEngine.test.ts src/utils/smartSearch.test.ts src/utils/marketResearch.test.ts src/utils/quotationView.test.ts src/utils/analytics.test.ts src/utils/priceList.test.ts src/utils/airtableCatalog.test.ts src/utils/accurate.test.ts",
+    "db:seed": "tsx scripts/seed-supabase.ts",
+    "accurate:test": "tsx scripts/accurate-test.ts",
+    "accurate:push-items": "tsx scripts/accurate-push-items.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

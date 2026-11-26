@@ -3,6 +3,7 @@ import type { AppNotification, AppSettings, CustomProductRequest, PriceChange, P
 import { DEFAULT_SETTINGS } from '../utils/letter';
 import type { DiscountRule } from '../utils/quotationEngine';
 import type { WhatsAppSendResult } from '../utils/whatsapp';
+import type { AccurateOrderResult } from '../utils/accurate';
 import type { AgustaProduct } from '../utils/agustaCatalog';
 import type { MarketSearchResult, SupplierRef } from '../utils/marketResearch';
 import type { SupplierSearchResult, SupplierSite } from '../utils/supplierSearch';
@@ -113,6 +114,7 @@ interface Store {
   /** Returns the id of the new revision. */
   createQuotationRevision: (id: string) => Promise<string>;
   addQuotationFollowUp: (id: string, input: FollowUpInput) => Promise<void>;
+  sendToAccurate: (id: string) => Promise<AccurateOrderResult>;
 
   addUser: (user: NewUserInput) => Promise<Result>;
   updateUser: (id: string, patch: UserPatch) => Promise<Result>;
@@ -321,6 +323,14 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     await backend.addQuotationFollowUp(actor(), id, input);
     await refresh();
   };
+  const sendToAccurate: Store['sendToAccurate'] = async id => {
+    try {
+      return await backend.sendToAccurate(actor(), id);
+    } finally {
+      // The failure is recorded on the quotation too, so refresh either way.
+      await refresh().catch(() => undefined);
+    }
+  };
   const createQuotationRevision: Store['createQuotationRevision'] = async id => {
     const newId = await backend.createQuotationRevision(actor(), id);
     await refresh();
@@ -477,6 +487,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     decideCustomRequestEscalation,
     createQuotationRevision,
     addQuotationFollowUp,
+    sendToAccurate,
     addUser,
     setQuoteCode,
     quoteCounters,

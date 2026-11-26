@@ -20,6 +20,7 @@ import type {
 } from '../types';
 import type { CustomerCategory, DiscountRule } from '../utils/quotationEngine';
 import type { WhatsAppSendResult } from '../utils/whatsapp';
+import type { AccurateOrderResult } from '../utils/accurate';
 import type { Backend, QuotationAdjustments, Result } from './types';
 import { agustaApi } from './agustaApi';
 import { DEFAULT_SETTINGS, quotationFileName, storageFileName } from '../utils/letter';
@@ -163,6 +164,17 @@ function mapQuotation(r: Row): Quotation {
     revisionNo: r.revision_no ?? 0,
     revisedTo: r.revised_to ?? undefined,
     outcome: r.outcome ?? undefined,
+    po: r.po_number ? { number: r.po_number, date: r.po_date ?? undefined } : undefined,
+    accurate: r.accurate_status
+      ? {
+          status: r.accurate_status,
+          customerNo: r.accurate_customer_no ?? undefined,
+          soNumber: r.accurate_so_number ?? undefined,
+          error: r.accurate_error ?? undefined,
+          warnings: Array.isArray(r.accurate_warnings) && r.accurate_warnings.length ? r.accurate_warnings : undefined,
+          sentAt: r.accurate_sent_at ? fmt(r.accurate_sent_at) : undefined,
+        }
+      : undefined,
     followUps: ((r.quotation_followups ?? []) as Row[])
       .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
       .map(f => ({
@@ -170,6 +182,7 @@ function mapQuotation(r: Row): Quotation {
         status: f.status,
         note: f.note ?? '',
         poValue: f.po_value != null ? n(f.po_value) : undefined,
+        poNumber: f.po_number ?? undefined,
         lostReason: f.lost_reason ?? undefined,
         by: f.created_by_name,
         at: fmt(f.created_at),
@@ -577,8 +590,14 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
           p_note: input.note,
           p_po_value: input.poValue ?? null,
           p_lost_reason: input.lostReason ?? null,
+          p_po_number: input.poNumber ?? null,
+          p_po_date: input.poDate || null,
         })
       );
+    },
+
+    async sendToAccurate(_actor, id) {
+      return api<AccurateOrderResult>('/api/accurate-order', { quotationId: id });
     },
 
     async createQuotationRevision(_actor, id) {

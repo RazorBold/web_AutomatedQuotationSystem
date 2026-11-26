@@ -14,6 +14,7 @@ import { LetterEditor, cleanLetter, letterProblems } from '../components/LetterE
 import { letterSettingsOf } from '../utils/letter';
 import type { ChargeInput, QuotationAdjustments } from '../backend';
 import { FollowUpPanel } from '../components/FollowUpPanel';
+import { AccuratePanel } from '../components/AccuratePanel';
 
 const CATEGORY_LABEL = { BUMN_GOV: 'BUMN / Pemerintah', CORPORATE: 'Korporasi', EDUCATION: 'Pendidikan', RETAIL: 'Retail' } as const;
 
@@ -716,6 +717,7 @@ export function QuotationDetailPage({ id, navigate }: { id: string; navigate: (r
               </div>
             )}
             {isReviewer && <EscalationCard q={q} />}
+            {issued && <AccuratePanel q={q} />}
             {issued && <FollowUpPanel key={`${q.id}-${q.followUps?.length ?? 0}`} q={q} />}
             {canSeeCogs && (
               <Panel title="Data internal" actions={<Badge tone="gray">Tidak dicetak</Badge>}>

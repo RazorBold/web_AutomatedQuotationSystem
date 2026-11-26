@@ -682,6 +682,11 @@ export function createLocalBackend(): Backend {
       if (input.status === 'LOST' && !input.lostReason) throw new Error('Pilih alasan kalah.');
       if (input.status === 'CANCELLED' && note.length < 5) throw new Error('Tulis alasan kalah/batal.');
       if ((input.status === 'WAITING' || input.status === 'NEGOTIATION') && note.length < 5) throw new Error('Tulis perkembangan terbaru minimal 5 karakter.');
+      const poNumber = input.poNumber?.trim() ?? '';
+      if (input.status === 'WON' && !poNumber) throw new Error('Isi nomor PO dari customer.');
+      if (input.status === 'WON' && q.accurate?.status === 'SENT' && poNumber !== q.po?.number) {
+        throw new Error(`PO ${q.po?.number} sudah masuk ke Accurate sebagai ${q.accurate.soNumber}. Ubah langsung di Accurate.`);
+      }
       const at = new Date();
       const entry: FollowUp = {
         id: `fu-${at.getTime()}`,
@@ -689,11 +694,39 @@ export function createLocalBackend(): Backend {
         note,
         poValue: input.status === 'WON' && input.poValue ? input.poValue : undefined,
         lostReason: input.status === 'LOST' ? input.lostReason : undefined,
+        poNumber: input.status === 'WON' ? poNumber : undefined,
         by: actor.name,
         at: now(),
         atIso: at.toISOString(),
       };
-      patchQuotation(id, cur => ({ ...cur, outcome: input.status, followUps: [...(cur.followUps ?? []), entry] }));
+      patchQuotation(id, cur => {
+        const won = input.status === 'WON';
+        return {
+          ...cur,
+          outcome: input.status,
+          followUps: [...(cur.followUps ?? []), entry],
+          po: won ? { number: poNumber, date: input.poDate || at.toISOString().slice(0, 10) } : cur.po,
+          accurate: won && cur.accurate?.status !== 'SENT' ? { status: 'PENDING' } : cur.accurate,
+          history: won ? [...(cur.history ?? []), { at: now(), atIso: at.toISOString(), by: actor.name, label: 'PO diterima', note: `No. PO ${poNumber}` }] : cur.history,
+        };
+      });
+    },
+
+    async sendToAccurate(actor, id) {
+      const q = state.quotations.find(x => x.id === id);
+      if (!q) throw new Error('Penawaran tidak ditemukan.');
+      if (!(can(actor, 'quotation:review') || (actor.role === 'SALES' && q.salesId === actor.id))) throw new Error('Anda tidak memiliki akses ke penawaran ini.');
+      if (q.outcome !== 'WON' || !q.po) throw new Error('Tandai penawaran sebagai Menang dan isi nomor PO dulu.');
+      if (q.accurate?.status === 'SENT') throw new Error(`Sudah masuk ke Accurate sebagai ${q.accurate.soNumber}.`);
+      await new Promise(r => setTimeout(r, 500));
+      const soNumber = `SO.DEMO.${String(Date.now()).slice(-5)}`;
+      const warnings = (q.charges ?? []).some(c => c.amount > 0) ? ['Biaya tambahan belum ikut ke Accurate. Tambahkan manual di Pesanan Penjualan.'] : [];
+      patchQuotation(id, cur => ({
+        ...cur,
+        accurate: { status: 'SENT', customerNo: 'C.DEMO', soNumber, warnings: warnings.length ? warnings : undefined, sentAt: now() },
+        history: [...(cur.history ?? []), { at: now(), atIso: new Date().toISOString(), by: actor.name, label: `Pesanan Penjualan ${soNumber} dibuat di Accurate (mode simulasi)` }],
+      }));
+      return { soNumber, customerNo: 'C.DEMO', customerCreated: false, warnings };
     },
 
     async priceCustomRequest(actor, id, patch) {
